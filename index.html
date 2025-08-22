@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Battle Royale of Shame</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Arial Black', sans-serif;
+      background: #000;
+      color: #eee;
+      overflow-x: hidden;
+    }
+
+    /* 🔥 Post-apocalypse background */
+    body::before {
+      content: "";
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: url('https://i.ibb.co/5R8kPPr/apocalypse-bg.jpg') no-repeat center center/cover;
+      filter: brightness(0.35) contrast(1.2);
+      z-index: -3;
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: radial-gradient(circle, rgba(255,69,0,0.25) 0%, transparent 80%);
+      animation: pulse 6s infinite;
+      z-index: -2;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.3; }
+      50% { opacity: 0.7; }
+    }
+
+    /* ⚡ Lightning flashes */
+    .lightning {
+      position: fixed;
+      top:0;left:0;width:100%;height:100%;
+      background:white;
+      opacity:0;
+      z-index:-1;
+      animation: flash 12s infinite;
+    }
+
+    @keyframes flash {
+      0%, 95%, 100% { opacity:0; }
+      96% { opacity:0.7; }
+      97% { opacity:0; }
+      98% { opacity:0.5; }
+      99% { opacity:0; }
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 2.5em;
+      color: red;
+      margin-top: 10px;
+    }
+
+    .arena {
+      position: relative;
+      width: 100%;
+      max-width: 900px;
+      height: 400px;
+      margin: 20px auto;
+      background: rgba(0,0,0,0.6);
+      border: 2px solid #550000;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .fighter {
+      position: absolute;
+      width: 70px;
+      height: 70px;
+      border-radius: 12px;
+      background: rgba(139,0,0,0.85);
+      color: #fff;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.5s ease-in-out;
+    }
+
+    .crowned::after {
+      content: "👑";
+      position: absolute;
+      top: -25px;
+      font-size: 2em;
+      animation: glow 1s infinite alternate;
+    }
+
+    @keyframes glow {
+      from { text-shadow: 0 0 5px gold, 0 0 10px orange; }
+      to   { text-shadow: 0 0 15px yellow, 0 0 25px gold; }
+    }
+
+    .controls {
+      text-align: center;
+      margin: 10px 0;
+    }
+
+    .controls button {
+      margin: 5px;
+      padding: 10px 18px;
+      font-weight: bold;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+    }
+
+    #log {
+      max-width: 900px;
+      margin: auto;
+      padding: 10px;
+      background: rgba(20,20,20,0.9);
+      border-radius: 8px;
+      max-height: 200px;
+      overflow-y: auto;
+      font-size: 0.95em;
+    }
+
+    #log p {
+      margin: 6px 0;
+      color: #ff4444;
+    }
+
+    #rankings {
+      max-width: 900px;
+      margin: 15px auto;
+      padding: 10px;
+      background: rgba(40,40,40,0.9);
+      border-radius: 8px;
+      max-height: 250px;
+      overflow-y: auto;
+    }
+
+    #rankings h2 {
+      margin: 0 0 10px 0;
+      color: gold;
+      text-align: center;
+    }
+
+    .rank-entry {
+      padding: 6px;
+      margin: 4px 0;
+      background: rgba(80,0,0,0.7);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #fff;
+    }
+
+    .rank-entry span {
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <div class="lightning"></div>
+
+  <h1>Battle Royale of Shame</h1>
+  <p style="text-align:center; margin-top:-10px;">Cinematic chaos • post-apocalypse • gory & random • 1st = winner, 10th = first out</p>
+
+  <div class="arena" id="arena"></div>
+
+  <div class="controls">
+    <button onclick="startBattle()">Start</button>
+    <button onclick="resetBattle()">Reset</button>
+  </div>
+
+  <div id="log"></div>
+  <div id="rankings"><h2>Final Rankings</h2></div>
+
+  <script>
+    const fighters = ["BB","LB","Shrew","Smith","Meeks","Daughtry","Shinn","Neal","Wright","Kidd"];
+    let alive = [...fighters];
+    let logBox = document.getElementById("log");
+    let rankingsBox = document.getElementById("rankings");
+    let arena = document.getElementById("arena");
+    let battleInterval, rankingList = [];
+
+    function shuffle(array){return array.sort(()=>Math.random()-0.5);}
+
+    function startBattle(){
+      resetBattle();
+      battleInterval = setInterval(runTurn, 2000);
+    }
+
+    function runTurn(){
+      if(alive.length<=1){
+        clearInterval(battleInterval);
+        if(alive.length===1){
+          let champ = alive[0];
+          document.querySelector(`[data-name='${champ}']`).classList.add("crowned");
+          addLog(`🏆 <b>${champ}</b> stands alone — bloodied, unbroken, crowned in ruin.`);
+          rankingList.unshift(champ);
+          renderRankings();
+        }
+        return;
+      }
+
+      let attacker = alive[Math.floor(Math.random()*alive.length)];
+      let victim = alive[Math.floor(Math.random()*alive.length)];
+      if(attacker===victim) return;
+
+      let methods = [
+        `slashes ${victim} with a rusted machete — gore sprays the walls.`,
+        `crushes ${victim}'s skull with a cinderblock — crimson mist.`,
+        `tears ${victim} apart with jagged rebar.`,
+        `drives a pipe through ${victim}'s chest — twitching silence.`,
+        `hurls ${victim} into burning debris — flesh crackles.`,
+        `rips ${victim}'s throat barehanded — choking gurgle.`,
+        `smashes ${victim}'s jaw off with a spiked bat.`,
+        `impales ${victim} onto twisted scaffolding.`
+      ];
+
+      let method = methods[Math.floor(Math.random()*methods.length)];
+      addLog(`<b>${attacker}</b> ${method}`);
+      eliminate(victim);
+    }
+
+    function eliminate(name){
+      alive = alive.filter(f=>f!==name);
+      rankingList.unshift(name);
+      renderRankings();
+      let el = document.querySelector(`[data-name='${name}']`);
+      if(el) arena.removeChild(el);
+    }
+
+    function resetBattle(){
+      clearInterval(battleInterval);
+      alive=[...fighters];
+      rankingList=[];
+      logBox.innerHTML="";
+      rankingsBox.innerHTML="<h2>Final Rankings</h2>";
+      arena.innerHTML="";
+      fighters.forEach((f,i)=>{
+        let div=document.createElement("div");
+        div.className="fighter";
+        div.dataset.name=f;
+        div.textContent=f;
+        div.style.left=Math.random()*80+"%";
+        div.style.top=Math.random()*80+"%";
+        arena.appendChild(div);
+      });
+    }
+
+    function addLog(txt){
+      let p=document.createElement("p");
+      p.innerHTML=txt;
+      logBox.appendChild(p);
+      logBox.scrollTop=logBox.scrollHeight;
+    }
+
+    function renderRankings(){
+      rankingsBox.innerHTML="<h2>Final Rankings</h2>";
+      rankingList.forEach((name,i)=>{
+        let rank=i+1;
+        let div=document.createElement("div");
+        div.className="rank-entry";
+        div.innerHTML=`<span>${rank}.</span> ${name}`;
+        rankingsBox.appendChild(div);
+      });
+    }
+  </script>
+</body>
+</html>
